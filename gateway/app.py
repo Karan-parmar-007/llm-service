@@ -30,6 +30,7 @@ import httpx
 from flask import Flask, Response, request, stream_with_context
 
 import rerank
+import vision
 from guard import looks_like_reply, plain
 from keepalive import KeepAlive, ollama_burn
 from lanes import LANES, USER_LANES, Gate, QueueFull, gate
@@ -340,6 +341,7 @@ def health():
         body["rerank"] = "off"
     else:
         body["rerank"] = "ok" if rerank.files_present() else "off: run fetch_reranker.py"
+    body["vision"] = vision.health()
     return body, status
 
 
@@ -435,6 +437,15 @@ def rerank_route():
     except Exception as exc:  # noqa: BLE001
         log.exception("rerank failed")
         return _json_error(f"Reranking failed: {exc}", 503)
+
+
+@app.post("/vision/classify")
+def vision_route():
+    if not vision.enabled():
+        return _json_error("This gateway has no vision model.", 404)
+    body = request.get_json(silent=True) or {}
+    payload, status = vision.handle(body)
+    return payload, status
 
 
 def forward_now(url: str):
