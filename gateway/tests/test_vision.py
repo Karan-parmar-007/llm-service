@@ -80,12 +80,19 @@ def test_normalisation_ignores_scale_and_offset():
 
 
 def test_gateway_normalisation_matches_training_copy():
-    train_path = Path("/home/karan/my_website/studio/backend/tools/solar/train.py")
+    rng = np.random.default_rng(1)
+    crop = rng.normal(size=(40, 24)).astype(np.float32) * 40 + 80
+    x = crop.astype(np.float64)
+    expected = ((x - float(x.mean())) / (float(x.std()) + 1e-3)).astype(np.float32)
+    np.testing.assert_allclose(vision.normalise_crop(crop), expected, rtol=0, atol=0)
+
+    # The training copy lives in the backend repo. CI only checks out this repo.
+    train_path = Path(__file__).resolve().parents[3] / "backend" / "tools" / "solar" / "train.py"
+    if not train_path.is_file():
+        return
     spec = importlib.util.spec_from_file_location("solar_train", train_path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    rng = np.random.default_rng(1)
-    crop = rng.normal(size=(40, 24)).astype(np.float32) * 40 + 80
     np.testing.assert_allclose(
         vision.normalise_crop(crop), module.normalise_crop(crop), rtol=0, atol=0
     )
